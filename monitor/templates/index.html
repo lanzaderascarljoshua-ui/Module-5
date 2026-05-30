@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Smart Farm Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: sans-serif;
+            background: #f0f4f0;
+            padding: 2rem;
+            color: #2c2c2a;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 2rem;
+        }
+
+        header h1 {
+            font-size: 1.6rem;
+            font-weight: 500;
+        }
+
+        .cards {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+            margin-bottom: 1.5rem;
+        }
+
+        .card {
+            background: white;
+            border: 0.5px solid #d3d1c7;
+            border-radius: 12px;
+            padding: 1.25rem 1.5rem;
+            min-width: 160px;
+            flex: 1;
+        }
+
+        .card .label {
+            font-size: 13px;
+            color: #888780;
+            margin-bottom: 8px;
+        }
+
+        .card .value {
+            font-size: 2rem;
+            font-weight: 500;
+            color: #2c2c2a;
+        }
+
+        .card .unit {
+            font-size: 1rem;
+            color: #888780;
+        }
+
+        .status-bar {
+            background: white;
+            border: 0.5px solid #d3d1c7;
+            border-radius: 12px;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .status-bar .label {
+            font-size: 14px;
+            color: #888780;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 6px 20px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.4s ease;
+        }
+
+        .badge.Healthy  { background: #eaf3de; color: #3B6D11; }
+        .badge.Warning  { background: #faeeda; color: #854F0B; }
+        .badge.Critical { background: #fcebeb; color: #A32D2D; }
+
+        .log-box {
+            background: white;
+            border: 0.5px solid #d3d1c7;
+            border-radius: 12px;
+            padding: 1.25rem 1.5rem;
+        }
+
+        .log-box h2 {
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 0.75rem;
+            color: #888780;
+        }
+
+        #log {
+            font-size: 13px;
+            color: #5F5E5A;
+            line-height: 1.8;
+            max-height: 160px;
+            overflow-y: auto;
+        }
+
+        .dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #639922;
+            margin-right: 8px;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        .conn-label {
+            font-size: 13px;
+            color: #888780;
+            display: flex;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <span style="font-size: 2rem;">🌱</span>
+        <h1>Smart Agriculture Dashboard</h1>
+    </header>
+
+    <div class="conn-label">
+        <span class="dot"></span> WebSocket connected — updating every 2 seconds
+    </div>
+
+    <div class="cards">
+        <div class="card">
+            <div class="label">Temperature</div>
+            <div class="value" id="temp">--<span class="unit">°C</span></div>
+        </div>
+        <div class="card">
+            <div class="label">Humidity</div>
+            <div class="value" id="hum">--<span class="unit">%</span></div>
+        </div>
+    </div>
+
+    <div class="status-bar">
+        <span class="label">Crop health status</span>
+        <span class="badge" id="status">Waiting...</span>
+    </div>
+
+    <div class="log-box">
+        <h2>Recent readings</h2>
+        <div id="log"></div>
+    </div>
+
+    <script>
+        const socket = new WebSocket("ws://127.0.0.1:8000/ws/sensor/");
+
+        socket.onopen = function() {
+            console.log("WebSocket connected");
+        };
+
+        socket.onmessage = function(event) {
+            const data = JSON.parse(event.data);
+
+            document.getElementById("temp").innerHTML =
+                data.temperature + '<span class="unit">°C</span>';
+            document.getElementById("hum").innerHTML =
+                data.humidity + '<span class="unit">%</span>';
+
+            const statusEl = document.getElementById("status");
+            statusEl.textContent = data.status;
+            statusEl.className = "badge " + data.status;
+
+            // Add to log
+            const log = document.getElementById("log");
+            const time = new Date().toLocaleTimeString();
+            log.innerHTML =
+                `[${time}] Temp: ${data.temperature}°C | Humidity: ${data.humidity}% | Status: ${data.status}<br>` +
+                log.innerHTML;
+        };
+
+        socket.onerror = function() {
+            document.getElementById("status").textContent = "Connection error";
+        };
+
+        // Sensor simulator — realistic temperature range 25–42°C
+        setInterval(() => {
+            if (socket.readyState === WebSocket.OPEN) {
+                socket.send(JSON.stringify({
+                    temperature: Math.round((Math.random() * 17 + 25) * 10) / 10,
+                    humidity: Math.round(Math.random() * 80 + 15)
+                }));
+            }
+        }, 2000);
+    </script>
+
+</body>
+</html>
